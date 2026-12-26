@@ -1,0 +1,18 @@
+[
+{"name": "OR 1=1 tautology", "type": "sql_injection", "severity": "high",
+   "pattern": "\\bor\\b\\s+['\"]?\\d+['\"]?\\s*=\\s*['\"]?\\d+"},
+  {"name": "UNION SELECT", "type": "sql_injection", "severity": "high",
+   "pattern": "\\bunion\\b.+\\bselect\\b"},
+  {"name": "DROP TABLE", "type": "sql_injection", "severity": "high",
+   "pattern": "\\bdrop\\s+table\\b"},
+  {"name": "SQL comment", "type": "sql_injection", "severity": "medium",
+   "pattern": "--"},
+  {"name": "Script tag", "type": "xss", "severity": "high",
+   "pattern": "<script"},
+  {"name": "javascript: URI", "type": "xss", "severity": "medium",
+   "pattern": "javascript:"},
+  {"name": "Path traversal", "type": "directory_traversal", "severity": "high",
+   "pattern": "\\.\\./"},
+  {"name": "etc/passwd access", "type": "directory_traversal", "severity": "high",
+   "pattern": "/etc/passwd"}
+]

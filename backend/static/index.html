@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogLens Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+ body{font-family:Arial,sans-serif;margin:0;background:#f1f5f9;color:#0f172a}
+ header{background:#0f172a;color:#fff;padding:16px 24px}
+ main{padding:16px 24px;max-width:1100px;margin:auto}
+ .bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+ button{background:#0275d8;color:#fff;border:0;padding:10px 16px;border-radius:6px;font-size:15px;cursor:pointer}
+ .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+ .card,.panel{background:#fff;border-radius:8px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+ .card b{display:block;font-size:24px}
+ .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px}
+ table{width:100%;border-collapse:collapse;font-size:14px}
+ th,td{text-align:left;padding:6px;border-bottom:1px solid #e2e8f0;word-break:break-all}
+ .high{color:#d9534f;font-weight:bold}.medium{color:#f0ad4e;font-weight:bold}
+</style>
+</head>
+<body>
+<header><h2 style="margin:0">LogLens - Security Log Analysis</h2></header>
+<main>
+ <div class="bar">
+  <button onclick="loadDemo()">Load Demo Log</button>
+  <input type="file" id="file" accept=".log,.txt">
+  <button onclick="uploadLog()">Analyze Uploaded Log</button>
+  <span id="status"></span>
+ </div>
+ <div class="cards">
+  <div class="card">Total lines<b id="total">-</b></div>
+  <div class="card">Parsed<b id="parsed">-</b></div>
+  <div class="card">Invalid<b id="invalid">-</b></div>
+  <div class="card">Attack events<b id="attacks">-</b></div>
+  <div class="card">Time taken<b id="secs">-</b></div>
+ </div>
+ <div class="grid">
+  <div class="panel"><h3>Attack types</h3><canvas id="typeChart"></canvas></div>
+  <div class="panel"><h3>Attacks per hour</h3><canvas id="timeChart"></canvas></div>
+ </div>
+ <div class="panel" style="margin-bottom:16px"><h3>Top attackers</h3>
+  <table id="attackers"><thead><tr><th>IP</th><th>Events</th></tr></thead><tbody></tbody></table>
+ </div>
+ <div class="panel"><h3>Recent findings</h3>
+  <table id="findings"><thead><tr><th>Time</th><th>IP</th><th>Type</th><th>Severity</th><th>Path</th></tr></thead><tbody></tbody></table>
+ </div>
+</main>
+<script>
+let typeChart, timeChart;
+const $ = id => document.getElementById(id);
+function setStatus(t){ $("status").textContent = t; }
+
+function fill(id, rows, sevCol) {
+  const body = $(id).querySelector("tbody");
+  body.innerHTML = "";
+  rows.forEach(r => {
+    const tr = document.createElement("tr");
+    r.forEach((v, i) => {
+      const td = document.createElement("td");
+      td.textContent = v; // textContent keeps attack strings harmless
+      if (i === sevCol) td.className = v;
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+}
+
+function show(data) {
+  const s = data.summary;
+  $("total").textContent = s.total_lines;
+  $("parsed").textContent = s.parsed_lines;
+  $("invalid").textContent = s.invalid_lines;
+  $("attacks").textContent = Object.values(s.attacks_by_type).reduce((a, b) => a + b, 0);
+  $("secs").textContent = s.seconds + " s";
+
+  if (typeChart) typeChart.destroy();
+  typeChart = new Chart($("typeChart"), {
+    type: "bar",
+    data: {labels: Object.keys(s.attacks_by_type),
+           datasets: [{label: "Events", data: Object.values(s.attacks_by_type), backgroundColor: "#d9534f"}]},
+    options: {plugins: {legend: {display: false}}}
+  });
+
+  if (timeChart) timeChart.destroy();
+  timeChart = new Chart($("timeChart"), {
+    type: "line",
+    data: {labels: data.timeline.map(t => t.hour),
+           datasets: [{label: "Attacks per hour", data: data.timeline.map(t => t.events),
+                       borderColor: "#0275d8", tension: 0.2}]}
+  });
+
+  fill("attackers", data.top_attackers.map(a => [a.ip, a.events]));
+  fill("findings", data.findings.map(f => [f.time, f.ip, f.types.join(", "), f.severity, f.path]), 3);
+}
+
+async function loadDemo() {
+  setStatus("Loading demo...");
+  const r = await fetch("/api/demo");
+  show(await r.json());
+  setStatus("Demo log analyzed");
+}
+
+async function uploadLog() {
+  const file = $("file").files[0];
+  if (!file) { setStatus("Choose a .log file first"); return; }
+  const form = new FormData();
+  form.append("file", file);
+  setStatus("Analyzing " + file.name + " ...");
+  const r = await fetch("/api/upload", {method: "POST", body: form});
+  if (!r.ok) { setStatus("Upload failed"); return; }
+  show(await r.json());
+  setStatus("Done: " + file.name);
+}
+</script>
+</body>
+</html>
