@@ -1,7 +1,12 @@
 # LogLens - Simplified Security Log Analysis
 
 *Author:* Sirija
+
 *Course:* BSc Forensic Science (2nd year) | Persevex - Master Cybersecurity
+
+**Live demo:** https://loglens-74go.onrender.com
+
+**GitHub:** https://github.com/sirija-loglens/loglens
 
 ## About
 LogLens is an automated log analysis tool. It reads Apache/Nginx access logs
